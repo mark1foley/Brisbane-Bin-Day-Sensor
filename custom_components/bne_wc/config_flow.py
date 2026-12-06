@@ -15,6 +15,7 @@ from .const import (
     CONF_ALERT_HOURS,
     CONF_COLLECTION_TIME,
     CONF_COUNCIL,
+    CONF_ENABLE_BIN_SENSORS,
     CONF_ENABLE_KERBSIDE,
     CONF_HAS_GREEN_BIN,
     CONF_SENSOR_NAME,
@@ -55,7 +56,10 @@ def _options_schema(defaults: dict, supports_kerbside: bool = True) -> vol.Schem
         vol.Optional(CONF_HAS_GREEN_BIN, default=defaults.get(CONF_HAS_GREEN_BIN, False)): selector.BooleanSelector(),
     }
     if supports_kerbside:
+        # Without kerbside the bin sensors are the only sensors, so the
+        # choice is only offered when the council publishes kerbside data.
         schema.update({
+            vol.Optional(CONF_ENABLE_BIN_SENSORS, default=defaults.get(CONF_ENABLE_BIN_SENSORS, True)): selector.BooleanSelector(),
             vol.Optional(CONF_ENABLE_KERBSIDE, default=defaults.get(CONF_ENABLE_KERBSIDE, False)): selector.BooleanSelector(),
             vol.Optional(CONF_KERBSIDE_ICON, default=defaults.get(CONF_KERBSIDE_ICON, DEFAULT_KERBSIDE_ICON)): selector.IconSelector(),
             vol.Optional(CONF_KERBSIDE_ALERT_HOURS, default=defaults.get(CONF_KERBSIDE_ALERT_HOURS, DEFAULT_KERBSIDE_ALERT_HOURS)): selector.NumberSelector(
@@ -63,6 +67,12 @@ def _options_schema(defaults: dict, supports_kerbside: bool = True) -> vol.Schem
             ),
         })
     return vol.Schema(schema)
+
+
+def _no_sensors_selected(user_input: dict, defaults: dict) -> bool:
+    """True if both the bin and kerbside sensors have been switched off."""
+    values = {**defaults, **user_input}
+    return not values.get(CONF_ENABLE_BIN_SENSORS, True) and not values.get(CONF_ENABLE_KERBSIDE, False)
 
 
 def _entry_provider(entry: config_entries.ConfigEntry):
@@ -185,12 +195,15 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             property_number = house_map.get(selected_house)
             if not property_number:
                 errors["base"] = "property_not_found"
+            elif _no_sensors_selected(user_input, {}):
+                errors["base"] = "no_sensors_selected"
             else:
                 entry_data = {
                     CONF_COUNCIL: self._council,
                     CONF_SENSOR_NAME: user_input.get(CONF_SENSOR_NAME, self._provider.default_sensor_name),
                     CONF_PROPERTY_NUMBER: property_number,
                     CONF_ENABLE_KERBSIDE: user_input.get(CONF_ENABLE_KERBSIDE, False),
+                    CONF_ENABLE_BIN_SENSORS: user_input.get(CONF_ENABLE_BIN_SENSORS, True),
                     CONF_ICON: user_input.get(CONF_ICON, DEFAULT_ICON),
                     CONF_RECYCLE_ICON: user_input.get(CONF_RECYCLE_ICON, DEFAULT_RECYCLE_ICON),
                     CONF_ALERT_HOURS: user_input.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
@@ -213,6 +226,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_ALERT_HOURS: DEFAULT_ALERT_HOURS,
             CONF_COLLECTION_TIME: DEFAULT_COLLECTION_TIME,
             CONF_HAS_GREEN_BIN: False,
+            CONF_ENABLE_BIN_SENSORS: True,
             CONF_ENABLE_KERBSIDE: False,
         }
 
@@ -241,8 +255,13 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Handle reconfiguration of an existing entry."""
         self._config_entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
-        
-        if user_input is not None:
+        errors: dict[str, str] = {}
+        defaults = {**self._config_entry.data, **self._config_entry.options}
+
+        if user_input is not None and _no_sensors_selected(user_input, defaults):
+            errors["base"] = "no_sensors_selected"
+            defaults = {**defaults, **user_input}
+        elif user_input is not None:
             entry_data = {**self._config_entry.data, **user_input}
             if CONF_COLLECTION_TIME in entry_data:
                 entry_data[CONF_COLLECTION_TIME] = _strip_seconds(entry_data[CONF_COLLECTION_TIME])
@@ -250,8 +269,6 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._config_entry,
                 data=entry_data,
             )
-
-        defaults = {**self._config_entry.data, **self._config_entry.options}
 
         reconfigure_schema = vol.Schema(
             {
@@ -262,6 +279,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=reconfigure_schema,
+            errors=errors,
         )
 
     @staticmethod
@@ -279,14 +297,19 @@ class BneWasteOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Manage all sensor options on a single page."""
-        if user_input is not None:
-            if CONF_COLLECTION_TIME in user_input:
-                user_input[CONF_COLLECTION_TIME] = _strip_seconds(user_input[CONF_COLLECTION_TIME]) 
-            return self.async_create_entry(title="", data=user_input)
-
+        errors: dict[str, str] = {}
         defaults = {**self._config_entry.data, **self._config_entry.options}
+
+        if user_input is not None and _no_sensors_selected(user_input, defaults):
+            errors["base"] = "no_sensors_selected"
+            defaults = {**defaults, **user_input}
+        elif user_input is not None:
+            if CONF_COLLECTION_TIME in user_input:
+                user_input[CONF_COLLECTION_TIME] = _strip_seconds(user_input[CONF_COLLECTION_TIME])
+            return self.async_create_entry(title="", data=user_input)
 
         return self.async_show_form(
             step_id="init",
             data_schema=_options_schema(defaults, _entry_provider(self._config_entry).supports_kerbside),
+            errors=errors,
         )

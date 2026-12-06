@@ -33,6 +33,7 @@
           "collection_time": "Approximate collection time",
           "icon": "Icon for normal collection",
           "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
           "enable_kerbside": "Enable Kerbside Collection Sensor",
           "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
           "kerbside_icon": "Icon for kerbside collection"
@@ -48,6 +49,7 @@
           "collection_time": "Approximate collection time",
           "icon": "Icon for normal collection",
           "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
           "enable_kerbside": "Enable Kerbside Collection Sensor",
           "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
           "kerbside_icon": "Icon for kerbside collection"
@@ -58,7 +60,8 @@
       "cannot_connect": "Unable to connect to the council open data API",
       "no_streets_found": "No streets found for the selected suburb",
       "no_properties_found": "No properties found for the selected street",
-      "property_not_found": "Selected property could not be found"
+      "property_not_found": "Selected property could not be found",
+      "no_sensors_selected": "Select at least one sensor: bin collection or kerbside"
     }
   },
   "options": {
@@ -72,11 +75,15 @@
           "collection_time": "Approximate collection time",
           "icon": "Icon for normal collection",
           "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
           "enable_kerbside": "Enable Kerbside Collection Sensor",
           "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
           "kerbside_icon": "Icon for kerbside collection"
         }
       }
+    },
+    "error": {
+      "no_sensors_selected": "Select at least one sensor: bin collection or kerbside"
     }
   }
 }

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import Throttle
 from homeassistant.util import dt as dt_util
@@ -25,7 +26,7 @@ from .const import (
     DEFAULT_COUNCIL, DEFAULT_SENSOR_NAME,
     DEFAULT_ICON, DEFAULT_RECYCLE_ICON, DEFAULT_KERBSIDE_ICON,
     DEFAULT_ALERT_HOURS, DEFAULT_KERBSIDE_ALERT_HOURS,
-    HOUR_SECONDS, CONF_ENABLE_KERBSIDE,
+    HOUR_SECONDS, CONF_ENABLE_KERBSIDE, CONF_ENABLE_BIN_SENSORS,
 )
 from .providers import PropertyRecord, WasteProvider, get_provider
 
@@ -70,24 +71,30 @@ async def async_setup_entry(
         enable_kerbside=enable_kerbside,
     )
 
-    name = config.get(CONF_SENSOR_NAME, DEFAULT_SENSOR_NAME)
+    # Bin sensors default to on (older entries don't have the option). They
+    # can only be switched off when the kerbside sensor is on.
+    enable_bins = bool(config.get(CONF_ENABLE_BIN_SENSORS, True)) or not enable_kerbside
 
-    sensors = [
-        BneWasteCollectionSensor(
-            shared_data=shared_data,
-            name=name,
-            icon=config.get(CONF_ICON, DEFAULT_ICON),
-            alert_hours=config.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
-            recycle_week=False,
-        ),
-        BneWasteCollectionSensor(
-            shared_data=shared_data,
-            name=f"{name} (Recycle)",
-            icon=config.get(CONF_RECYCLE_ICON, DEFAULT_RECYCLE_ICON),
-            alert_hours=config.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
-            recycle_week=True,
-        ),
-    ]
+    name = config.get(CONF_SENSOR_NAME, DEFAULT_SENSOR_NAME)
+    sensors = []
+
+    if enable_bins:
+        sensors += [
+            BneWasteCollectionSensor(
+                shared_data=shared_data,
+                name=name,
+                icon=config.get(CONF_ICON, DEFAULT_ICON),
+                alert_hours=config.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
+                recycle_week=False,
+            ),
+            BneWasteCollectionSensor(
+                shared_data=shared_data,
+                name=f"{name} (Recycle)",
+                icon=config.get(CONF_RECYCLE_ICON, DEFAULT_RECYCLE_ICON),
+                alert_hours=config.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
+                recycle_week=True,
+            ),
+        ]
 
     if enable_kerbside:
         sensors.append(
@@ -98,10 +105,24 @@ async def async_setup_entry(
                 config.get(CONF_KERBSIDE_ALERT_HOURS, DEFAULT_KERBSIDE_ALERT_HOURS),
             )
         )
-    else:
-        _LOGGER.info("Kerbside sensor not created: not enabled or not supported by %s", provider.name)
 
+    _remove_disabled_entities(hass, shared_data, {s._attr_unique_id for s in sensors})
     async_add_entities(sensors)
+
+
+def _remove_disabled_entities(hass: HomeAssistant, shared_data, created: set[str]) -> None:
+    """Remove entities for sensors that have been switched off in the options,
+    so they don't linger in the entity registry as unavailable."""
+    registry = er.async_get(hass)
+    base = shared_data.unique_id_base
+    for suffix in ("general", "recycle", "kerbside"):
+        unique_id = f"bne_wc_{base}_{suffix}"
+        if unique_id in created:
+            continue
+        entity_id = registry.async_get_entity_id("binary_sensor", DOMAIN, unique_id)
+        if entity_id:
+            _LOGGER.info("Removing %s: sensor switched off in options", entity_id)
+            registry.async_remove(entity_id)
 
 
 class BneWasteCollectionSensor(BinarySensorEntity):

@@ -18,6 +18,7 @@ CONF_KERBSIDE_ALERT_HOURS   = "kerbside_alert_hours"
 CONF_HAS_GREEN_BIN          = "has_green_bin"
 CONF_COLLECTION_TIME        = "collection_time"
 CONF_ENABLE_KERBSIDE        = "enable_kerbside"
+CONF_ENABLE_BIN_SENSORS     = "enable_bin_sensors"     # Missing in older entries = True
 
 # Legacy (config entry version 1) keys – removed by async_migrate_entry
 LEGACY_TABLE_KEYS           = ("waste_days_table", "waste_weeks_table", "kerbside_table")
