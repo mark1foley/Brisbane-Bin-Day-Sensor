@@ -4,8 +4,6 @@ import logging
 
 from dateutil.parser import parse
 from datetime import datetime, timedelta
-from time import strptime
-from urllib.parse import quote_plus
 
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
@@ -21,15 +19,15 @@ from .const import (
     ATTR_NEXT_KERBSIDE_COLLECTION_DATE, ATTR_NEXT_KERBSIDE_ON_FOOTPATH_DATE,
     ATTR_KERBSIDE_DUE_IN, ATTR_KERBSIDE_ALERT_HOURS, ATTR_DUE_IN,
     ATTR_ALERT_HOURS, ATTR_EXTRA_BIN, ATTR_RECYCLE_WEEK, ATTR_LAST_UPDATE_FAILED,
-    CONF_WASTE_DAYS_TABLE, CONF_WASTE_WEEKS_TABLE,
-    CONF_KERBSIDE_TABLE, CONF_PROPERTY_NUMBER, CONF_ICON, CONF_RECYCLE_ICON,
+    CONF_COUNCIL, CONF_PROPERTY_NUMBER, CONF_ICON, CONF_RECYCLE_ICON,
     CONF_KERBSIDE_ICON, CONF_ALERT_HOURS, CONF_KERBSIDE_ALERT_HOURS,
     CONF_HAS_GREEN_BIN, CONF_COLLECTION_TIME, CONF_SENSOR_NAME,
-    DEFAULT_SENSOR_NAME, DEFAULT_BASE_URL, DEFAULT_LIMIT,
+    DEFAULT_COUNCIL, DEFAULT_SENSOR_NAME,
     DEFAULT_ICON, DEFAULT_RECYCLE_ICON, DEFAULT_KERBSIDE_ICON,
     DEFAULT_ALERT_HOURS, DEFAULT_KERBSIDE_ALERT_HOURS,
     HOUR_SECONDS, CONF_ENABLE_KERBSIDE,
 )
+from .providers import PropertyRecord, WasteProvider, get_provider
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,13 +59,15 @@ async def async_setup_entry(
     """Set up Brisbane Waste Collection sensors from a config entry."""
     config = {**entry.data, **entry.options}
 
+    provider = get_provider(config.get(CONF_COUNCIL, DEFAULT_COUNCIL))
+    enable_kerbside = bool(config.get(CONF_ENABLE_KERBSIDE)) and provider.supports_kerbside
+
     shared_data = BneWasteCollectionData(
-        days_table=config[CONF_WASTE_DAYS_TABLE],
-        weeks_table=config[CONF_WASTE_WEEKS_TABLE],
-        kerbside_table=config.get(CONF_KERBSIDE_TABLE),
+        provider=provider,
         property_number=config[CONF_PROPERTY_NUMBER],
         has_green_bin=config.get(CONF_HAS_GREEN_BIN, False),
         collection_time=config.get(CONF_COLLECTION_TIME, "05:00"),
+        enable_kerbside=enable_kerbside,
     )
 
     name = config.get(CONF_SENSOR_NAME, DEFAULT_SENSOR_NAME)
@@ -89,7 +89,7 @@ async def async_setup_entry(
         ),
     ]
 
-    if config.get(CONF_ENABLE_KERBSIDE):
+    if enable_kerbside:
         sensors.append(
             BneWasteCollectionKerbsideSensor(
                 shared_data,
@@ -99,10 +99,7 @@ async def async_setup_entry(
             )
         )
     else:
-        _LOGGER.info(
-            "Kerbside sensor not created: '%s' not configured",
-            CONF_KERBSIDE_TABLE,
-        )
+        _LOGGER.info("Kerbside sensor not created: not enabled or not supported by %s", provider.name)
 
     async_add_entities(sensors)
 
@@ -115,7 +112,7 @@ class BneWasteCollectionSensor(BinarySensorEntity):
         self._alert_hours = alert_hours
         self._recycle_week = recycle_week
         self._attrs = {}
-        self._attr_unique_id = f"bne_wc_{shared_data._property_number}_{'recycle' if recycle_week else 'general'}"
+        self._attr_unique_id = f"bne_wc_{shared_data.unique_id_base}_{'recycle' if recycle_week else 'general'}"
         
     @property
     def name(self):
@@ -158,17 +155,17 @@ class BneWasteCollectionSensor(BinarySensorEntity):
             )
             return
 
-        week_rows = base.pop("_week_rows", [])
+        next_is_recycle = base.pop("_next_is_recycle_week", False)
         base[ATTR_RECYCLE_WEEK] = self._recycle_week
 
         if self._recycle_week:
             base[ATTR_EXTRA_BIN] = "Yellow/Recycling"
-            if not week_rows:
+            if not next_is_recycle:
                 base[ATTR_NEXT_COLLECTION_DATE] = (
                     parse(base[ATTR_NEXT_COLLECTION_DATE]) + timedelta(days=7)
                 ).isoformat()
         else:
-            if week_rows:
+            if next_is_recycle:
                 base[ATTR_NEXT_COLLECTION_DATE] = (
                     parse(base[ATTR_NEXT_COLLECTION_DATE]) + timedelta(days=7)
                 ).isoformat()
@@ -190,7 +187,7 @@ class BneWasteCollectionKerbsideSensor(BinarySensorEntity):
         self._icon = icon
         self._alert_hours = alert_hours
         self._attrs = {}
-        self._attr_unique_id = f"bne_wc_{shared_data._property_number}_kerbside"
+        self._attr_unique_id = f"bne_wc_{shared_data.unique_id_base}_kerbside"
 
     @property
     def name(self):
@@ -233,38 +230,52 @@ class BneWasteCollectionKerbsideSensor(BinarySensorEntity):
 
 
 class BneWasteCollectionData:
-    """Fetches and caches all BNE waste + kerbside data."""
+    """Fetches and caches council waste + kerbside data for one property.
+
+    All council-specific work is delegated to the provider; this class only
+    caches results and works out the next collection date.
+    """
 
     def __init__(
         self,
-        days_table,
-        weeks_table,
-        kerbside_table,
+        provider: WasteProvider,
         property_number,
         has_green_bin,
         collection_time,
+        enable_kerbside,
     ):
-        self._days_table = days_table
-        self._weeks_table = weeks_table
-        self._kerbside_table = kerbside_table
-        self._property_number = property_number
+        self._provider = provider
+        self._property_number = str(property_number)
         self._has_green_bin = has_green_bin
         self._collection_time = datetime.strptime(collection_time, "%H:%M").time()
+        self._enable_kerbside = enable_kerbside
         self.data = {}
 
-        self._day_cache = {}
-        self._week_cache = {}
-        self._kerbside_cache = {}
+        # (fetched_at, value) tuples
+        self._property_cache: tuple[datetime, PropertyRecord] | None = None
+        self._kerbside_cache: tuple[datetime, dict] | None = None
         self.last_update_failed = False
+
+    @property
+    def unique_id_base(self) -> str:
+        """Property part of entity unique ids (unchanged for Brisbane)."""
+        return f"{self._provider.unique_id_prefix}{self._property_number}"
 
     @Throttle(MIN_TIME_BETWEEN_UPDATES)
     def update(self):
         try:
-            self.data = self._get_collection_day()
-            self.data["_week_rows"] = self._get_collection_week(self.data)
+            record = self._get_property()
+            data = self._collection_day_data(record)
+            week_start = (
+                parse(data[ATTR_NEXT_COLLECTION_DATE]).date()
+                - timedelta(days=record.weekday)
+            )
+            data["_next_is_recycle_week"] = self._provider.is_recycle_week(record, week_start)
 
-            if self._kerbside_table:
-                self.data.update(self._get_kerbside(self.data))
+            if self._enable_kerbside:
+                data.update(self._get_kerbside(record))
+
+            self.data = data
             self.last_update_failed = False
         except (requests.RequestException, ValueError) as err:
             _LOGGER.error(
@@ -275,42 +286,22 @@ class BneWasteCollectionData:
     def _is_cache_valid(self, cached_dt):
         return cached_dt and (dt_util.now() - cached_dt) < timedelta(hours=1)
 
-    def _get_collection_day(self):
-        cache = self._day_cache.get(self._property_number)
-        now = dt_util.now()
-
-        if cache and self._is_cache_valid(cache[0]):
+    def _get_property(self) -> PropertyRecord:
+        if self._property_cache and self._is_cache_valid(self._property_cache[0]):
             _LOGGER.debug("Using cached collection day data")
-            return dict(cache[1])
+            return self._property_cache[1]
+        record = self._provider.fetch_property(self._property_number)
+        self._property_cache = (dt_util.now(), record)
+        return record
 
-        full_url = DEFAULT_BASE_URL.format(
-            dataset_id=self._days_table,
-            query=quote_plus(f"property_id = {int(self._property_number)}"),
-            limit=DEFAULT_LIMIT,
-        )
-
-        _LOGGER.debug(
-            "Collection day cache empty or expired. Fetching data using API: %s",
-            full_url,
-        )
-        rows = self._execute_query(full_url, context="Collection day")
-
-        if not rows:
-            raise ValueError(
-                f"Collection day API returned no results for property "
-                f"{self._property_number}. Please check that the property "
-                f"number is correct."
-            )
-
-        row = rows[0]
-        collection_day_no = strptime(row["collection_day"], "%A").tm_wday
+    def _collection_day_data(self, record: PropertyRecord) -> dict:
+        """Work out the next collection date. Recalculated on every update,
+        so a cached record never yields a date in the past."""
         now_local = dt_util.as_local(dt_util.now())
-        today_no = now_local.weekday()
-
-        days_ahead = collection_day_no - today_no
+        days_ahead = record.weekday - now_local.weekday()
         if days_ahead < 0:
             days_ahead += 7
-        elif days_ahead == 0 and dt_util.as_local(dt_util.now()).time() >= self._collection_time:
+        elif days_ahead == 0 and now_local.time() >= self._collection_time:
             days_ahead = 7
 
         next_date = dt_util.as_local(
@@ -320,115 +311,29 @@ class BneWasteCollectionData:
             )
         )
 
-        data = {
+        return {
             ATTR_PROPERTY_NUMBER: self._property_number,
-            ATTR_SUBURB: row["suburb"],
-            ATTR_STREET: row["street_name"],
-            ATTR_HOUSE_NUMBER: row["house_number"],
-            ATTR_COLLECTION_DAY: row["collection_day"],
-            ATTR_COLLECTION_ZONE: row["zone"],
+            ATTR_SUBURB: record.suburb,
+            ATTR_STREET: record.street,
+            ATTR_HOUSE_NUMBER: record.house_number,
+            ATTR_COLLECTION_DAY: record.collection_day,
+            ATTR_COLLECTION_ZONE: record.zone,
             ATTR_NEXT_COLLECTION_DATE: next_date.isoformat(),
         }
 
-        self._day_cache[self._property_number] = (now, data)
-        return dict(data)
-
-    def _get_collection_week(self, base):
-        collection_day_no = strptime(base[ATTR_COLLECTION_DAY], "%A").tm_wday
-        week_start = (
-            parse(base[ATTR_NEXT_COLLECTION_DATE]) - timedelta(days=collection_day_no)
-        ).date()
-
-        key = (base[ATTR_COLLECTION_ZONE], week_start)
-        now = dt_util.now()
-
-        cache = self._week_cache.get(key)
-        if cache and self._is_cache_valid(cache[0]):
-            _LOGGER.debug("Using cached collection week data")
-            return cache[1]
-
-        full_url = DEFAULT_BASE_URL.format(
-            dataset_id=self._weeks_table,
-            query=quote_plus(
-                f"week_starting = date'{week_start:%Y-%m-%d}' "
-                f"AND search(zone, '{base[ATTR_COLLECTION_ZONE]}')"
-            ),
-            limit=DEFAULT_LIMIT,
-        )
-
-        _LOGGER.debug(
-            "Collection week cache empty or expired. Fetching data using API: %s",
-            full_url,
-        )
-        rows = self._execute_query(full_url, context="Collection week")
-        self._week_cache[key] = (now, rows)
-        return rows
-
-    def _get_kerbside(self, base):
-        suburb = base.get(ATTR_SUBURB)
-        if not suburb:
-            return {}
-
-        key = suburb.upper()
-        now = dt_util.now()
-
-        cache = self._kerbside_cache.get(key)
-        if cache and self._is_cache_valid(cache[0]):
+    def _get_kerbside(self, record: PropertyRecord) -> dict:
+        if self._kerbside_cache and self._is_cache_valid(self._kerbside_cache[0]):
             _LOGGER.debug("Using cached kerbside data")
-            return dict(cache[1])
-
-        full_url = DEFAULT_BASE_URL.format(
-            dataset_id=self._kerbside_table,
-            query=quote_plus(f"suburb like '{suburb}'"),
-            limit=DEFAULT_LIMIT,
+            return dict(self._kerbside_cache[1])
+        kerbside = self._provider.fetch_kerbside(record)
+        data = (
+            {
+                ATTR_NEXT_KERBSIDE_COLLECTION_DATE: kerbside.collection_date,
+                ATTR_NEXT_KERBSIDE_ON_FOOTPATH_DATE: kerbside.on_footpath_date,
+            }
+            if kerbside
+            else {}
         )
-
-        _LOGGER.debug(
-            "Kerbside cache empty or expired. Fetching data using API: %s",
-            full_url,
-        )
-        rows = self._execute_query(full_url, context="Kerbside collection")
-
-        if not rows:
-            _LOGGER.warning(
-                "Kerbside API returned no results for suburb: %s", suburb
-            )
-            return {}
-
-        row = rows[0]
-        data = {
-            ATTR_NEXT_KERBSIDE_COLLECTION_DATE: parse(
-                row["date_of_collection"]
-            ).isoformat(),
-            ATTR_NEXT_KERBSIDE_ON_FOOTPATH_DATE: parse(
-                row["items_out_on_footpath"]
-            ).isoformat(),
-        }
-
-        self._kerbside_cache[key] = (now, data)
+        if kerbside:
+            self._kerbside_cache = (dt_util.now(), data)
         return dict(data)
-
-    def _execute_query(self, full_url, *, context):
-        try:
-            response = requests.get(full_url, timeout=10)
-            response.raise_for_status()
-            payload = response.json()
-        except requests.RequestException as err:
-            _LOGGER.error("%s API request failed: %s", context, err)
-            raise
-        except ValueError as err:
-            _LOGGER.error("%s API returned invalid JSON: %s", context, err)
-            raise
-
-        results = payload.get("results", [])
-
-        if results:
-            first_row = results[0]
-            if isinstance(first_row, dict) and "error_code" in first_row:
-                raise ValueError(
-                    f"{context} API error "
-                    f"{first_row.get('error_code')}: "
-                    f"{first_row.get('error_message')}"
-                )
-
-        return results
