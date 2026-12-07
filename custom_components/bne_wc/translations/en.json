@@ -2,8 +2,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Brisbane Waste Collection Setup",
-        "description": "Select your suburb to begin configuration.",
+        "title": "Bin Day Setup",
+        "description": "Select your council.",
+        "data": {
+          "council": "Council"
+        }
+      },
+      "suburb": {
+        "title": "Select Suburb",
+        "description": "Select your suburb in {council}.",
         "data": {
           "suburb": "Suburb"
         }
@@ -22,54 +29,61 @@
           "house_number": "House Number",
           "name": "Sensor Name",
           "has_green_bin": "Property has green bin",
-          "alert_hours":"Number of hours to start alerts before collection time",
-          "collection_time":"Approximate collection time",
-          "icon":"Icon for normal collection",
-          "recycle_icon":"Icon for recycling collection",
+          "alert_hours": "Number of hours to start alerts before collection time",
+          "collection_time": "Approximate collection time",
+          "icon": "Icon for normal collection",
+          "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
           "enable_kerbside": "Enable Kerbside Collection Sensor",
-          "kerbside_alert_hours":"Number of hours to start alerts before kerbside collection",
-          "kerbside_icon":"Icon for kerbside collection"
+          "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
+          "kerbside_icon": "Icon for kerbside collection"
         }
       },
       "reconfigure": {
-          "title": "Reconfigure Brisbane Waste Collection",
-          "description": "Update your waste collection settings.",
-          "data": {
-              "name": "Sensor Name",
-              "has_green_bin": "Property has green bin",
-              "alert_hours": "Number of hours to start alerts before collection time",
-              "collection_time": "Approximate collection time",
-              "icon": "Icon for normal collection",
-              "recycle_icon": "Icon for recycling collection",
-              "enable_kerbside": "Enable Kerbside Collection Sensor",
-              "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
-              "kerbside_icon": "Icon for kerbside collection"
-          }
+        "title": "Reconfigure Bin Day Sensor",
+        "description": "Update your waste collection settings.",
+        "data": {
+          "name": "Sensor Name",
+          "has_green_bin": "Property has green bin",
+          "alert_hours": "Number of hours to start alerts before collection time",
+          "collection_time": "Approximate collection time",
+          "icon": "Icon for normal collection",
+          "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
+          "enable_kerbside": "Enable Kerbside Collection Sensor",
+          "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
+          "kerbside_icon": "Icon for kerbside collection"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Unable to connect to the Brisbane Open Data API",
+      "cannot_connect": "Unable to connect to the council open data API",
       "no_streets_found": "No streets found for the selected suburb",
       "no_properties_found": "No properties found for the selected street",
-      "property_not_found": "Selected property could not be found"
+      "property_not_found": "Selected property could not be found",
+      "no_sensors_selected": "Select at least one sensor: bin collection or kerbside"
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Brisbane Waste Collection Options",
+        "title": "Bin Day Sensor Options",
         "description": "Configure your waste collection options.",
         "data": {
           "has_green_bin": "Property has green bin",
-          "alert_hours":"Number of hours to start alerts before collection time",
-          "collection_time":"Approximate collection time",
-          "icon":"Icon for normal collection",
-          "recycle_icon":"Icon for recycling collection",
+          "alert_hours": "Number of hours to start alerts before collection time",
+          "collection_time": "Approximate collection time",
+          "icon": "Icon for normal collection",
+          "recycle_icon": "Icon for recycling collection",
+          "enable_bin_sensors": "Enable Bin Collection Sensors (normal and recycle)",
           "enable_kerbside": "Enable Kerbside Collection Sensor",
-          "kerbside_alert_hours":"Number of hours to start alerts before kerbside collection",
-          "kerbside_icon":"Icon for kerbside collection"
+          "kerbside_alert_hours": "Number of hours to start alerts before kerbside collection",
+          "kerbside_icon": "Icon for kerbside collection"
         }
       }
+    },
+    "error": {
+      "no_sensors_selected": "Select at least one sensor: bin collection or kerbside"
     }
   }
 }

@@ -1,30 +1,12 @@
-"""Constants for the Brisbane Bin Day Sensor integration."""
+"""Constants for the Brisbane Bin Day Sensor integration (Brisbane region councils)."""
 
 DOMAIN = "bne_wc"
 
-# ── API ──────────────────────────────────────────────────────────────────────
-
-DEFAULT_BASE_URL = (
-    "https://www.data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets"
-    "/{dataset_id}/records?where={query}&limit={limit}"
-)
-
-DEFAULT_LIMIT = 100
-DEFAULT_CONFIG_LIMIT = 1000
-
-# ── Dataset table names ──────────────────────────────────────────────────────
-
-DEFAULT_WASTE_DAYS_TABLE    = "waste-collection-days-collection-days"
-DEFAULT_WASTE_WEEKS_TABLE   = "waste-collection-days-collection-weeks"
-DEFAULT_KERBSIDE_TABLE      = "kerbside-large-item-collection-schedule"
-
 # ── Config entry keys ────────────────────────────────────────────────────────
 
+CONF_COUNCIL                = "council"
 CONF_SENSOR_NAME            = "name"
 CONF_PROPERTY_NUMBER        = "property_number"
-CONF_WASTE_DAYS_TABLE       = "waste_days_table"
-CONF_WASTE_WEEKS_TABLE      = "waste_weeks_table"
-CONF_KERBSIDE_TABLE         = "kerbside_table"
 CONF_SUBURB                 = "suburb"
 CONF_STREET_NAME            = "street_name"
 CONF_HOUSE_NUMBER           = "house_number"
@@ -36,6 +18,10 @@ CONF_KERBSIDE_ALERT_HOURS   = "kerbside_alert_hours"
 CONF_HAS_GREEN_BIN          = "has_green_bin"
 CONF_COLLECTION_TIME        = "collection_time"
 CONF_ENABLE_KERBSIDE        = "enable_kerbside"
+CONF_ENABLE_BIN_SENSORS     = "enable_bin_sensors"     # Missing in older entries = True
+
+# Legacy (config entry version 1) keys – removed by async_migrate_entry
+LEGACY_TABLE_KEYS           = ("waste_days_table", "waste_weeks_table", "kerbside_table")
 
 # ── Sensor attribute keys ────────────────────────────────────────────────────
 
@@ -57,6 +43,8 @@ ATTR_RECYCLE_WEEK                   = "recycle_week"
 ATTR_LAST_UPDATE_FAILED             = "last_update_failed"
 
 # ── Defaults ─────────────────────────────────────────────────────────────────
+
+DEFAULT_COUNCIL             = "brisbane"     # Council for version 1 entries (Brisbane only)
 
 DEFAULT_SENSOR_NAME         = "Brisbane Bin Day"
 DEFAULT_ICON                = "mdi:trash-can"
