@@ -4,7 +4,7 @@
 
 # Brisbane Bin Day Sensor
 
-This project creates two new Home Assistant binary sensors that provide details of bin collections in the Brisbane City Council area.  One sensor is for the "normal" (or optionally green bin) week while the other is for the recycle (yellow bin) week.  Two sensors are used to enable the creation of alerts in Home Assistant with names specific to the weeks.
+This project creates two new Home Assistant binary sensors that provide details of bin collections in the Brisbane area.  One sensor is for the "normal" (or optionally green bin) week while the other is for the recycle (yellow bin) week.  Two sensors are used to enable the creation of alerts in Home Assistant with names specific to the weeks.
 
 If desired, a third optional sensor can be created for the annual kerbside collections which can also be used for alerts.
 
@@ -13,6 +13,7 @@ Multiple properties can be configured by adding additional services, each with t
 While most Councils provide details of their waste collection schedules via their Open Data portals there is no consistency or standards in how the data is structured (especially when it comes to the recycle week determination).  Therefore, it is not possible to create a generic sensor but you are welcome to fork this code and customize it for your particular Council.
 
 ## Installation (HACS) - Recommended
+
 1. Click the button below to open the repository in HACS:
 
   [![Open your Home Assistant instance and open a repository inside the HACS dialog.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mark1foley&repository=Brisbane-Bin-Day-Sensor&category=integration)
@@ -21,6 +22,7 @@ While most Councils provide details of their waste collection schedules via thei
 3. Restart Home Assistant.
 
 ## Installation (Manual)
+
 1. Download this repository as a ZIP (green button, top right) and unzip the archive
 2. Copy `/custom_components/bne_wc` to your `<config_dir>/custom_components/` directory
    * You will need to create the `custom_components` folder if it does not exist
@@ -61,10 +63,6 @@ To change the collection address for an existing service:
 1. Remove the existing service using the *Kebab* (3 Dots) menu
 2. Click **Add Service** to add the new address
 
-## Upgrading from v2.1.x
-
-The `street` sensor attribute has been renamed to `street_name` to be consistent with the Brisbane Open Data API. If you have any automations or templates referencing the `street` attribute you will need to update them to use `street_name`.
-
 ## Sensor
 
 The integration creates binary sensors with the name specified during configuration (default: "Brisbane Bin Day") with the following attributes.
@@ -76,7 +74,7 @@ The integration creates binary sensors with the name specified during configurat
 - **Street Name** (*String*): Name of street, road etc returned from the Open Data website for the specified property
 - **House Number** (*String*): Lot/street number returned from the Open Data website for the specified property
 - **Collection Day** (*String*): Collection day name (MONDAY, TUESDAY etc) for the specified property
-- **Collection Zone** (*String*): Collection zone for the specified property. Used to determine which extra bin to put out for the next collection
+- **Collection Zone** (*String*): Not populated since v3.0.2.  Will be depecated in a future release.
 - **Next Collection Date** (*DateTime*): Date and time of the next collection for the specified property
 - **Extra Bin** (*String*): Name of the extra bin to be put out for the next collection (either 'Yellow/Recycle' or 'Green/Garden')
 - **Due In** (*Integer*): Number of hours until the next collection for the specified property
