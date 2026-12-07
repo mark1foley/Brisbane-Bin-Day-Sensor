@@ -38,6 +38,7 @@ from .const import (
     DOMAIN,
 )
 from .providers import PROVIDERS, get_provider
+from .providers.base import house_sort_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -234,7 +235,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             {
                 vol.Required(CONF_HOUSE_NUMBER): selector.SelectSelector(
                     selector.SelectSelectorConfig(
-                        options=sorted(house_map.keys()),
+                        options=sorted(house_map.keys(), key=house_sort_key),
                         mode=selector.SelectSelectorMode.DROPDOWN,
                     )
                 ),

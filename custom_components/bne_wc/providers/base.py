@@ -42,6 +42,16 @@ def week_monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
 
+def house_sort_key(label: str):
+    """Sort house numbers naturally: 2 before 10, 10 before 10A."""
+    digits = ""
+    for ch in label:
+        if not ch.isdigit():
+            break
+        digits += ch
+    return (int(digits) if digits else 10**9, label)
+
+
 class WasteProvider(ABC):
     """Interface every council provider implements."""
 
