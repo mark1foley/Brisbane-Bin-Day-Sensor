@@ -19,6 +19,22 @@ _LOGGER = logging.getLogger(__name__)
 TIMEOUT = 15
 
 WEEKDAYS = {"MON": 0, "TUE": 1, "WED": 2, "THU": 3, "FRI": 4, "SAT": 5, "SUN": 6}
+DAY_NAMES = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]
+
+
+def parse_weekday(text: str) -> int | None:
+    """Weekday 0–6 from "MON", "Monday", "FRIDAY" or a council code "1"–"7" (1 = Monday)."""
+    text = str(text or "").strip()
+    if text.isdigit():
+        number = int(text)
+        return number - 1 if 1 <= number <= 7 else None
+    return WEEKDAYS.get(text[:3].upper())
+
+
+def parse_week(value) -> int | None:
+    """Recycling week 1 or 2 from "Week 1", "WEEK 2", "1" or 2."""
+    text = str(value or "").strip().upper().replace("WEEK", "").strip()
+    return int(text) if text in ("1", "2") else None
 
 
 @dataclass(frozen=True)
@@ -121,29 +137,35 @@ class ArcGisProvider(WasteProvider):
         row = rows[0]
 
         day_text = str(row.get(c.day_field) or "").strip()
-        weekday = WEEKDAYS.get(day_text[:3].upper())
+        weekday = parse_weekday(day_text)
         if weekday is None:
             raise ValueError(f"Unrecognised collection day '{day_text}' for property {key}")
 
-        week = str(row.get(c.week_field) or "").strip().upper()
-        if week == "WEEK 1":
+        week = parse_week(row.get(c.week_field))
+        if week == 1:
             anchor = c.week1_anchor
-        elif week == "WEEK 2":
+        elif week == 2:
             anchor = c.week1_anchor + timedelta(days=7)
         else:
-            raise ValueError(f"Unrecognised recycling week '{week}' for property {key}")
+            raise ValueError(f"Unrecognised recycling week '{row.get(c.week_field)}' for property {key}")
 
+        street, house = self._street_and_house(row)
         return PropertyRecord(
             key=key,
             suburb=row.get(c.suburb_field) or "",
-            street=row.get(c.street_field) or "",
-            house_number=str(row.get(c.house_field) or ""),
-            collection_day=day_text,
+            street=street,
+            house_number=house,
+            collection_day=DAY_NAMES[weekday] if day_text.isdigit() else day_text,
             weekday=weekday,
             recycle_anchor=anchor,
         )
 
     # ── Helpers ──────────────────────────────────────────────────────────
+
+    def _street_and_house(self, row: dict) -> tuple[str, str]:
+        """Street and house number for a row (overridden where they share a field)."""
+        c = self.council
+        return row.get(c.street_field) or "", str(row.get(c.house_field) or "")
 
     def _key_from_row(self, row: dict) -> str:
         return "/".join(str(row[f]).strip() for f in self.council.key_fields)
