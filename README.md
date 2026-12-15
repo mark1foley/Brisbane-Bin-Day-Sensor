@@ -12,6 +12,22 @@ Multiple properties can be configured by adding additional services, each with t
 
 While most Councils provide details of their waste collection schedules via their Open Data portals there is no consistency or standards in how the data is structured (especially when it comes to the recycle week determination).  Therefore, it is not possible to create a generic sensor but you are welcome to fork this code and customize it for your particular Council.
 
+## Supported Councils
+
+The integration only uses data that each Council publishes itself through a documented open data API – no screen scraping and no third-party services.
+
+| Council               | Normal / Recycle sensors | Kerbside sensor | Supported since | Details                                                                                 |
+| --------------------- | ------------------------ | --------------- | --------------- | --------------------------------------------------------------------------------------- |
+| Brisbane City Council | ✓                       | ✓              | 1.20220507.01   | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Brisbane-City-Council) |
+| Logan City Council    | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Logan-City-Council)    |
+| City of Moreton Bay   | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/City-of-Moreton-Bay)   |
+
+### My Council isn't supported
+
+Other Councils will be added when they publish their waste collection data through a documented open data API. If your Council doesn't, please ask them to – it helps to point out that neighbouring Councils already do.
+
+More information on the status of each of the Councils in the South East Queensland region can be found in the [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki).
+
 ## Installation (HACS) - Recommended
 
 1. Click the button below to open the repository in HACS:
@@ -39,9 +55,10 @@ All configuration is GUI based.
 
   [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bne_wc)
 
-2. Select your *Suburb* then click **Submit**.
-3. Select your *Street* then click **Submit**.
-4. Select your *House Number*, optionally set a *Sensor Name* (defaults to "Brisbane Bin Day"), choose if you would like a Kerbside Collection Sensor, and set any other preferences, then click **Submit**.
+2. Select your *Council* then click **Submit**.
+3. Select your *Suburb* then click **Submit**.
+4. Select your *Street* then click **Submit**.
+5. Select your *House Number*, optionally set a *Sensor Name* (defaults to "Brisbane Bin Day"), choose if you would like a Kerbside Collection Sensor, and set any other preferences, then click **Submit**.
 
 You should then see details of the service created.
 
