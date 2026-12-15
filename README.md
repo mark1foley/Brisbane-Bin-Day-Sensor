@@ -16,11 +16,12 @@ While most Councils provide details of their waste collection schedules via thei
 
 The integration only uses data that each Council publishes itself through a documented open data API – no screen scraping and no third-party services.
 
-| Council               | Normal / Recycle sensors | Kerbside sensor | Supported since | Details                                                                                 |
-| --------------------- | ------------------------ | --------------- | --------------- | --------------------------------------------------------------------------------------- |
-| Brisbane City Council | ✓                       | ✓              | 1.20220507.01   | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Brisbane-City-Council) |
-| Logan City Council    | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Logan-City-Council)    |
-| City of Moreton Bay   | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/City-of-Moreton-Bay)   |
+| Council                    | Normal / Recycle sensors | Kerbside sensor | Supported since | Details                                                                                       |
+| -------------------------- | ------------------------ | --------------- | --------------- | --------------------------------------------------------------------------------------------- |
+| Brisbane City Council      | ✓                       | ✓              | 1.20220507.01   | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Brisbane-City-Council)       |
+| Logan City Council         | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Logan-City-Council)          |
+| City of Moreton Bay        | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/City-of-Moreton-Bay)         |
+| Toowoomba Regional Council | ✓                       | Not supported   | v3.2.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Toowoomba-Regional-Council)  |
 
 ### My Council isn't supported
 
