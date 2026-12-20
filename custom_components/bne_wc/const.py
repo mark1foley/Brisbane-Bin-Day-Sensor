@@ -19,6 +19,7 @@ CONF_HAS_GREEN_BIN          = "has_green_bin"
 CONF_COLLECTION_TIME        = "collection_time"
 CONF_ENABLE_KERBSIDE        = "enable_kerbside"
 CONF_ENABLE_BIN_SENSORS     = "enable_bin_sensors"     # Missing in older entries = True
+CONF_ENABLE_CALENDAR        = "enable_calendar"        # Missing in older entries = False
 
 # Legacy (config entry version 1) keys – removed by async_migrate_entry
 LEGACY_TABLE_KEYS           = ("waste_days_table", "waste_weeks_table", "kerbside_table")
@@ -50,6 +51,7 @@ DEFAULT_SENSOR_NAME         = "Brisbane Bin Day"
 DEFAULT_ICON                = "mdi:trash-can"
 DEFAULT_RECYCLE_ICON        = "mdi:recycle"
 DEFAULT_KERBSIDE_ICON       = "mdi:truck"
+DEFAULT_CALENDAR_ICON       = "mdi:calendar-clock"
 DEFAULT_ALERT_HOURS         = 12
 DEFAULT_KERBSIDE_ALERT_HOURS = 168              # Kerbside collections are annual and require prep so longer alert time
 DEFAULT_COLLECTION_TIME     = "05:00"

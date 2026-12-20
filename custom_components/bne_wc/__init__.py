@@ -7,16 +7,19 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_COUNCIL, DEFAULT_COUNCIL, DOMAIN, LEGACY_TABLE_KEYS
+from .data import create_collection_data
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["binary_sensor"]
+PLATFORMS = ["binary_sensor", "calendar"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a waste collection service from a config entry."""
     hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = entry.data
+    # One shared data object per service, used by the binary sensors and the
+    # calendar, so the council API is only called once per update.
+    hass.data[DOMAIN][entry.entry_id] = create_collection_data({**entry.data, **entry.options})
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

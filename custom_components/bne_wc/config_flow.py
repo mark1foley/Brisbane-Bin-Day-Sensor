@@ -16,6 +16,7 @@ from .const import (
     CONF_COLLECTION_TIME,
     CONF_COUNCIL,
     CONF_ENABLE_BIN_SENSORS,
+    CONF_ENABLE_CALENDAR,
     CONF_ENABLE_KERBSIDE,
     CONF_HAS_GREEN_BIN,
     CONF_SENSOR_NAME,
@@ -46,6 +47,7 @@ def _options_schema(defaults: dict, supports_kerbside: bool = True) -> vol.Schem
     """Build the shared schema used by the property step, reconfigure and options.
 
     Kerbside options are only shown if the council publishes kerbside data.
+    The calendar is available for every council and is off by default.
     """
     schema = {
         vol.Optional(CONF_ICON, default=defaults.get(CONF_ICON, DEFAULT_ICON)): selector.IconSelector(),
@@ -56,24 +58,27 @@ def _options_schema(defaults: dict, supports_kerbside: bool = True) -> vol.Schem
         vol.Optional(CONF_COLLECTION_TIME, default=defaults.get(CONF_COLLECTION_TIME, DEFAULT_COLLECTION_TIME)): selector.TimeSelector(),
         vol.Optional(CONF_HAS_GREEN_BIN, default=defaults.get(CONF_HAS_GREEN_BIN, False)): selector.BooleanSelector(),
     }
+    schema[vol.Optional(CONF_ENABLE_BIN_SENSORS, default=defaults.get(CONF_ENABLE_BIN_SENSORS, True))] = selector.BooleanSelector()
     if supports_kerbside:
-        # Without kerbside the bin sensors are the only sensors, so the
-        # choice is only offered when the council publishes kerbside data.
         schema.update({
-            vol.Optional(CONF_ENABLE_BIN_SENSORS, default=defaults.get(CONF_ENABLE_BIN_SENSORS, True)): selector.BooleanSelector(),
             vol.Optional(CONF_ENABLE_KERBSIDE, default=defaults.get(CONF_ENABLE_KERBSIDE, False)): selector.BooleanSelector(),
             vol.Optional(CONF_KERBSIDE_ICON, default=defaults.get(CONF_KERBSIDE_ICON, DEFAULT_KERBSIDE_ICON)): selector.IconSelector(),
             vol.Optional(CONF_KERBSIDE_ALERT_HOURS, default=defaults.get(CONF_KERBSIDE_ALERT_HOURS, DEFAULT_KERBSIDE_ALERT_HOURS)): selector.NumberSelector(
                 selector.NumberSelectorConfig(min=1, max=168, step=1, mode=selector.NumberSelectorMode.BOX)
             ),
         })
+    schema[vol.Optional(CONF_ENABLE_CALENDAR, default=defaults.get(CONF_ENABLE_CALENDAR, False))] = selector.BooleanSelector()
     return vol.Schema(schema)
 
 
-def _no_sensors_selected(user_input: dict, defaults: dict) -> bool:
-    """True if both the bin and kerbside sensors have been switched off."""
+def _no_sensors_selected(user_input: dict, defaults: dict, supports_kerbside: bool = True) -> bool:
+    """True if the bin sensors, kerbside sensor and calendar are all switched off."""
     values = {**defaults, **user_input}
-    return not values.get(CONF_ENABLE_BIN_SENSORS, True) and not values.get(CONF_ENABLE_KERBSIDE, False)
+    return not (
+        values.get(CONF_ENABLE_BIN_SENSORS, True)
+        or (supports_kerbside and values.get(CONF_ENABLE_KERBSIDE, False))
+        or values.get(CONF_ENABLE_CALENDAR, False)
+    )
 
 
 def _entry_provider(entry: config_entries.ConfigEntry):
@@ -196,7 +201,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             property_number = house_map.get(selected_house)
             if not property_number:
                 errors["base"] = "property_not_found"
-            elif _no_sensors_selected(user_input, {}):
+            elif _no_sensors_selected(user_input, {}, self._provider.supports_kerbside):
                 errors["base"] = "no_sensors_selected"
             else:
                 entry_data = {
@@ -205,6 +210,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_PROPERTY_NUMBER: property_number,
                     CONF_ENABLE_KERBSIDE: user_input.get(CONF_ENABLE_KERBSIDE, False),
                     CONF_ENABLE_BIN_SENSORS: user_input.get(CONF_ENABLE_BIN_SENSORS, True),
+                    CONF_ENABLE_CALENDAR: user_input.get(CONF_ENABLE_CALENDAR, False),
                     CONF_ICON: user_input.get(CONF_ICON, DEFAULT_ICON),
                     CONF_RECYCLE_ICON: user_input.get(CONF_RECYCLE_ICON, DEFAULT_RECYCLE_ICON),
                     CONF_ALERT_HOURS: user_input.get(CONF_ALERT_HOURS, DEFAULT_ALERT_HOURS),
@@ -229,6 +235,7 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             CONF_HAS_GREEN_BIN: False,
             CONF_ENABLE_BIN_SENSORS: True,
             CONF_ENABLE_KERBSIDE: False,
+            CONF_ENABLE_CALENDAR: False,
         }
 
         house_schema = vol.Schema(
@@ -259,7 +266,9 @@ class BneWasteConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         defaults = {**self._config_entry.data, **self._config_entry.options}
 
-        if user_input is not None and _no_sensors_selected(user_input, defaults):
+        if user_input is not None and _no_sensors_selected(
+            user_input, defaults, _entry_provider(self._config_entry).supports_kerbside
+        ):
             errors["base"] = "no_sensors_selected"
             defaults = {**defaults, **user_input}
         elif user_input is not None:
@@ -301,7 +310,9 @@ class BneWasteOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         defaults = {**self._config_entry.data, **self._config_entry.options}
 
-        if user_input is not None and _no_sensors_selected(user_input, defaults):
+        if user_input is not None and _no_sensors_selected(
+            user_input, defaults, _entry_provider(self._config_entry).supports_kerbside
+        ):
             errors["base"] = "no_sensors_selected"
             defaults = {**defaults, **user_input}
         elif user_input is not None:
