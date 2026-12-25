@@ -8,6 +8,8 @@ This project creates two new Home Assistant binary sensors that provide details 
 
 If desired, a third optional sensor can be created for the annual kerbside collections which can also be used for alerts.
 
+Since v3.3.1 an optional collection calendar can also be created, showing upcoming collections in the Home Assistant Calendar.
+
 Multiple properties can be configured by adding additional services, each with their own sensor name and settings.
 
 While most Councils provide details of their waste collection schedules via their Open Data portals there is no consistency or standards in how the data is structured (especially when it comes to the recycle week determination).  Therefore, it is not possible to create a generic sensor but you are welcome to fork this code and customize it for your particular Council.
@@ -16,12 +18,14 @@ While most Councils provide details of their waste collection schedules via thei
 
 The integration only uses data that each Council publishes itself through a documented open data API – no screen scraping and no third-party services.
 
-| Council                    | Normal / Recycle sensors | Kerbside sensor | Supported since | Details                                                                                       |
-| -------------------------- | ------------------------ | --------------- | --------------- | --------------------------------------------------------------------------------------------- |
-| Brisbane City Council      | ✓                       | ✓              | 1.20220507.01   | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Brisbane-City-Council)       |
-| Logan City Council         | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Logan-City-Council)          |
-| City of Moreton Bay        | ✓                       | Not supported   | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/City-of-Moreton-Bay)         |
-| Toowoomba Regional Council | ✓                       | Not supported   | v3.2.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Toowoomba-Regional-Council)  |
+| Council                    | Normal / Recycle sensors | Kerbside sensor | Collection calendar | Supported since | Details                                                                                      |
+| -------------------------- | ------------------------ | --------------- | ------------------- | --------------- | -------------------------------------------------------------------------------------------- |
+| Brisbane City Council      | ✓                       | ✓              | ✓ (incl. kerbside) | 1.20220507.01   | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Brisbane-City-Council)      |
+| Logan City Council         | ✓                       | Not supported   | ✓                  | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Logan-City-Council)         |
+| City of Moreton Bay        | ✓                       | Not supported   | ✓                  | v3.1.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/City-of-Moreton-Bay)        |
+| Toowoomba Regional Council | ✓                       | Not supported   | ✓                  | v3.2.1          | [Wiki](https://github.com/mark1foley/Brisbane-Bin-Day-Sensor/wiki/Toowoomba-Regional-Council) |
+
+The collection calendar is available for all supported Councils since v3.3.1.
 
 ### My Council isn't supported
 
@@ -59,7 +63,9 @@ All configuration is GUI based.
 2. Select your *Council* then click **Submit**.
 3. Select your *Suburb* then click **Submit**.
 4. Select your *Street* then click **Submit**.
-5. Select your *House Number*, optionally set a *Sensor Name* (defaults to "Brisbane Bin Day"), choose if you would like a Kerbside Collection Sensor, and set any other preferences, then click **Submit**.
+5. Select your *House Number*, optionally set a *Sensor Name* (defaults to "Brisbane Bin Day"), choose which sensors you would like (Bin Collection Sensors, Kerbside Collection Sensor and/or Collection Calendar), and set any other preferences, then click **Submit**.
+
+At least one of the Bin Collection Sensors, Kerbside Collection Sensor or Collection Calendar must be selected. The Collection Calendar is off by default.
 
 You should then see details of the service created.
 
@@ -69,7 +75,7 @@ To monitor a second property, click **Add Service** and repeat the configuration
 
 ### Reconfiguring an Existing Service
 
-To update settings for an existing service (sensor name, icons, alert hours etc):
+To update settings for an existing service (sensor name, icons, alert hours, collection calendar etc):
 
 1. Go to **Settings -> Devices & Services -> Brisbane Bin Day Sensor**
 2. Use the *Kebab* (3 Dots) menu and select **Reconfigure**
@@ -114,6 +120,30 @@ If configured, the integration creates a sensor with the name specified in the c
 
 The state of the sensor will be set to 'off' unless the 'Kerbside Due In' attribute is less than or equal to the 'Kerbside Alert Hours' when it will be set to 'on'. The state will return to 'off' when the 'Kerbside Due In' attribute reaches 0. Note that 'Kerbside Due In' is calculated relative to the 'Next Kerbside On Footpath Date' and not the 'Next Kerbside Collection Date'.
 
+## Collection Calendar
+
+If *Create collection calendar* is selected, the integration creates a calendar for the service with the name specified in the configuration (e.g. `calendar.brisbane_bin_day`). Each service has its own calendar, and they can be shown together in the Home Assistant Calendar.
+
+The calendar is read-only. Its events are calculated from the collection schedule (collection day, recycle week, green bin setting and kerbside dates), so nothing is stored and it can't get out of date.
+
+- **Weekly collections** are one-hour events starting at the *Approximate collection time*:
+  - 🔴🟡 Red & Yellow bins (recycle week)
+  - 🔴🟢 Red & Green bins (green bin week, if *Property has green bin* is selected)
+  - 🔴 Red bin (green bin week, if the property has no green bin)
+- **Kerbside collections** (Brisbane only) are all-day events: "Kerbside: put items out" and "Kerbside collection". These are shown even if the Kerbside Collection Sensor is not enabled. Only the next kerbside collection is shown, as that is all the Council publishes.
+
+The calendar entity has the following attributes, which always describe the next event (or the current event while it is in progress).
+
+- **message** (*String*): Event title, e.g. "🔴🟡 Red & Yellow bins"
+- **description** (*String*): e.g. "General waste and recycling"
+- **start_time** (*DateTime*): Start of the event
+- **end_time** (*DateTime*): End of the event
+- **all_day** (*Boolean*): true for kerbside events
+
+The state of the calendar is 'on' while an event is in progress (e.g. 05:00 to 06:00 on collection day) and 'off' at all other times. Unlike the binary sensors, the calendar does not turn on during the alert hours before a collection – it shows each collection at its collection time. For reminders, use the binary sensors, or a calendar trigger with an offset (see below).
+
+Past events are calculated from the current schedule rather than historical records.
+
 ## Alerts
 
 Home Assistant alerts that use notifications can be set up to monitor the state of the sensors. Here are some examples.
@@ -153,6 +183,23 @@ Home Assistant alerts that use notifications can be set up to monitor the state 
     skip_first: false
     notifiers:
       - persistent_notification
+```
+
+### Calendar Trigger
+
+The collection calendar can be used for reminders with a calendar trigger. A negative offset fires before the event. For example, with a collection time of 05:00 this automation sends a notification at 19:00 the evening before:
+
+```yaml
+triggers:
+  - trigger: calendar
+    event: start
+    entity_id: calendar.brisbane_bin_day
+    offset: "-10:00:00"
+actions:
+  - action: notify.notify
+    data:
+      title: "Bins out tonight"
+      message: "{{ trigger.calendar_event.summary }}"
 ```
 
 ## Reporting an Issue
